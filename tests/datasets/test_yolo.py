@@ -163,3 +163,33 @@ def test_build_dataset_keeps_samples_with_dots_in_name() -> None:
         _FAKE_YAML_TRAIN_VAL_ONLY, {"val": ["/fake/dataset/labels/val/img1.txt"]}
     )
     assert list(dataset.index) == ["img1"]
+
+
+def test_get_label_count(tmp_path, monkeypatch) -> None:
+    """Label counts are correct even when the working directory is not the
+    dataset root (annotation paths are stored relative to dataset_dir).
+
+    :param tmp_path: pytest temporary directory
+    :type tmp_path: pathlib.Path
+    :param monkeypatch: pytest monkeypatch fixture
+    :type monkeypatch: pytest.MonkeyPatch
+    """
+    from PIL import Image
+
+    from perceptionmetrics.datasets.yolo import YOLODataset
+
+    root = tmp_path / "yolo"
+    (root / "images" / "train").mkdir(parents=True)
+    (root / "labels" / "train").mkdir(parents=True)
+    Image.new("RGB", (100, 100)).save(root / "images" / "train" / "a.jpg")
+    (root / "labels" / "train" / "a.txt").write_text(
+        "0 0.5 0.5 0.2 0.2\n1 0.3 0.3 0.1 0.1\n1 0.7 0.7 0.1 0.1\n"
+    )
+    (root / "data.yaml").write_text(
+        f"path: {root.as_posix()}\ntrain: images/train\nnames: [cat, dog]\n"
+    )
+
+    dataset = YOLODataset(str(root / "data.yaml"), None)
+    monkeypatch.chdir(tmp_path)  # anywhere except the dataset root
+
+    assert dataset.get_label_count(["train"]).tolist() == [1, 2]

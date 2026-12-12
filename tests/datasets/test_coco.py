@@ -62,3 +62,19 @@ def test_build_coco_dataset_keeps_samples_with_dots_in_name(tmp_path):
     assert list(dataset["annotation"]) == ["1", "2", "3", "4"]
     assert "IMG_0001_jpg.rf.8b21d04aa9" in dataset.index
     assert "plain" in dataset.index
+
+
+def test_get_label_count(tmp_path):
+    """Label counts are indexed by COCO category id.
+
+    :param tmp_path: pytest temporary directory
+    :type tmp_path: pathlib.Path
+    """
+    from perceptionmetrics.datasets.coco import CocoDataset
+
+    ann_file, image_dir = _write_coco(tmp_path, ["a.jpg", "b.jpg"])
+
+    dataset = CocoDataset(ann_file, image_dir, split="train")
+
+    # _write_coco adds one box of category 1 per image; index 0 is unused
+    assert dataset.get_label_count(["train"]).tolist() == [0, 2]
